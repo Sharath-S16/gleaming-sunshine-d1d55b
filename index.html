@@ -106,6 +106,72 @@ body {
 .content {
     padding: 30px;
 }
+
+/* ===== PRO MODE (Sprinkler Demand only): left-side workspace panel + shifted calculator ===== */
+#sprinklerProPanel{
+    display:none;
+    position:fixed;
+    top:20px; bottom:20px; left:20px;
+    /* PRO ON: panel = 1/3 of the usable width (viewport minus 20px page padding each side, minus half the 20px gap) */
+    width:calc((100% - 40px) / 3 - 10px);
+    background:#fff;
+    border-radius:15px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.3);
+    overflow:hidden;
+    flex-direction:column;
+    z-index:5;
+}
+body.sprinkler-pro-on #sprinklerProPanel{ display:flex; }
+body.sprinkler-pro-on .container{
+    /* PRO ON: calculator = remaining 2/3 of the usable width, pinned to the right */
+    max-width:none;
+    width:calc((100% * 2 / 3) - 10px);
+    margin-left:auto; margin-right:0;
+}
+.pro-panel-header{
+    background:#4799DC; color:#fff; padding:18px 24px;
+    font-size:20px; font-weight:700; flex:0 0 auto;
+}
+.pro-panel-header small{ display:block; font-size:12px; font-weight:400; opacity:.9; margin-top:2px; color:#fff; }
+.pro-panel-body{ padding:20px 24px; overflow:auto; flex:1 1 auto; display:flex; flex-direction:column; gap:16px; }
+.pro-dropzone{
+    flex:1 1 auto; min-height:260px;
+    border:3px dashed #4799DC; border-radius:14px; background:#f4f9fe;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; text-align:center; padding:24px; color:#35506b;
+    transition:background .2s, border-color .2s;
+}
+.pro-dropzone.drag-over{ background:#dcecfb; border-color:#1676df; }
+.pro-dropzone svg{ width:64px; height:64px; color:#4799DC; }
+.pro-dropzone .pro-dz-title{ font-size:20px; font-weight:700; }
+.pro-dropzone .pro-dz-or{ font-size:13px; color:#7a8a99; }
+.pro-upload-btn{
+    background:linear-gradient(135deg,#e74c3c 0%,#c0392b 100%);
+    color:#fff; border:none; border-radius:8px; padding:10px 24px;
+    font-size:15px; font-weight:600; cursor:pointer;
+}
+.pro-upload-btn:hover{ filter:brightness(1.08); }
+.pro-file-list{ list-style:none; display:flex; flex-direction:column; gap:6px; }
+.pro-file-list li{
+    display:flex; align-items:center; gap:10px; padding:8px 12px;
+    border:1px solid #e0e0e0; border-radius:8px; font-size:13px; background:#fafafa;
+}
+.pro-file-list .pro-file-name{ flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.pro-file-list .pro-file-size{ color:#7a8a99; flex:0 0 auto; }
+.pro-file-list button{ border:none; background:none; color:#c0392b; cursor:pointer; font-size:16px; line-height:1; }
+@media print{ #sprinklerProPanel{ display:none !important; } }
+
+/* PRO panel: Scale section */
+.pro-upload-section{ flex:1 1 auto; display:flex; flex-direction:column; gap:16px; min-height:0; }
+.pro-scale{ flex:0 0 auto; border-top:2px solid #e0e0e0; padding-top:14px; display:flex; flex-direction:column; gap:12px; }
+.pro-scale-head{ display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
+.pro-scale-title{ font-weight:600; color:#333; font-size:14px; }
+.pro-scale-opt{ display:inline-flex; align-items:center; gap:6px; font-size:14px; color:#333; cursor:pointer; }
+.pro-scale-opt input{ padding:0; border:none; width:auto; margin:0; accent-color:#e74c3c; cursor:pointer; }
+.pro-scale-controls{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; color:#333; }
+.pro-scale-controls[hidden]{ display:none; }
+#proScalePreset{ min-width:200px; }
+.pro-scale-num{ width:90px; }
 /* Tabs */
 .tabs {
     display: flex;
@@ -963,6 +1029,75 @@ input:focus, select:focus {
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
+<!-- PRO MODE LEFT PANEL (Sprinkler Demand only) -->
+<div id="sprinklerProPanel" aria-label="PRO workspace panel">
+<div class="pro-panel-header">PRO Workspace<small>Upload files to use alongside the Sprinkler Demand calculator</small></div>
+<div class="pro-panel-body">
+<div class="pro-upload-section">
+<div class="pro-dropzone" id="proDropzone">
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+<div class="pro-dz-title">Drag &amp; drop files here</div>
+<div class="pro-dz-or">or</div>
+<button class="pro-upload-btn" id="proUploadBtn" type="button">Upload File</button>
+<input id="proFileInput" type="file" multiple style="display:none"/>
+</div>
+<ul class="pro-file-list" id="proFileList"></ul>
+</div>
+<div class="pro-scale" id="proScale">
+<div class="pro-scale-head">
+<span class="pro-scale-title">Scale</span>
+<label class="pro-scale-opt"><input type="radio" name="proScaleMode" id="proScaleModePreset" value="preset" checked/>Preset</label>
+<label class="pro-scale-opt"><input type="radio" name="proScaleMode" id="proScaleModeCustom" value="custom"/>Custom</label>
+</div>
+<div class="pro-scale-controls" id="proScalePresetControls">
+<select id="proScalePreset" aria-label="Drawing scale preset">
+<option value="" selected>Select scale</option>
+<option value="1:1">1:1</option>
+<option value="1:10">1:10</option>
+<option value="1:20">1:20</option>
+<option value="1:50">1:50</option>
+<option value="1:100">1:100</option>
+<option value="1:200">1:200</option>
+<option value="1:500">1:500</option>
+<option value="1:1000">1:1000</option>
+<option value="1&quot; = 1&quot;">1&quot; = 1&quot;</option>
+<option value="1/32&quot; = 1&#x27;-0&quot;">1/32&quot; = 1&#x27;-0&quot;</option>
+<option value="1/16&quot; = 1&#x27;-0&quot;">1/16&quot; = 1&#x27;-0&quot;</option>
+<option value="3/32&quot; = 1&#x27;-0&quot;">3/32&quot; = 1&#x27;-0&quot;</option>
+<option value="1/8&quot; = 1&#x27;-0&quot;">1/8&quot; = 1&#x27;-0&quot;</option>
+<option value="3/16&quot; = 1&#x27;-0&quot;">3/16&quot; = 1&#x27;-0&quot;</option>
+<option value="1/4&quot; = 1&#x27;-0&quot;">1/4&quot; = 1&#x27;-0&quot;</option>
+<option value="3/8&quot; = 1&#x27;-0&quot;">3/8&quot; = 1&#x27;-0&quot;</option>
+<option value="1/2&quot; = 1&#x27;-0&quot;">1/2&quot; = 1&#x27;-0&quot;</option>
+<option value="3/4&quot; = 1&#x27;-0&quot;">3/4&quot; = 1&#x27;-0&quot;</option>
+<option value="1&quot; = 1&#x27;-0&quot;">1&quot; = 1&#x27;-0&quot;</option>
+<option value="1 1/2&quot; = 1&#x27;-0&quot;">1 1/2&quot; = 1&#x27;-0&quot;</option>
+<option value="1&quot; = 10&#x27;">1&quot; = 10&#x27;</option>
+<option value="1&quot; = 20&#x27;">1&quot; = 20&#x27;</option>
+<option value="1&quot; = 30&#x27;">1&quot; = 30&#x27;</option>
+<option value="1&quot; = 40&#x27;">1&quot; = 40&#x27;</option>
+<option value="1&quot; = 50&#x27;">1&quot; = 50&#x27;</option>
+<option value="1&quot; = 60&#x27;">1&quot; = 60&#x27;</option>
+<option value="1&quot; = 70&#x27;">1&quot; = 70&#x27;</option>
+<option value="1&quot; = 80&#x27;">1&quot; = 80&#x27;</option>
+<option value="1&quot; = 90&#x27;">1&quot; = 90&#x27;</option>
+<option value="1&quot; = 100&#x27;">1&quot; = 100&#x27;</option>
+<option value="1&quot; = 200&#x27;">1&quot; = 200&#x27;</option>
+<option value="1&quot; = 300&#x27;">1&quot; = 300&#x27;</option>
+<option value="1&quot; = 400&#x27;">1&quot; = 400&#x27;</option>
+</select>
+</div>
+<div class="pro-scale-controls" id="proScaleCustomControls" hidden>
+<input class="pro-scale-num" id="proScaleCustomDrawing" type="number" min="0" step="any" placeholder="Drawing" aria-label="Drawing length"/>
+<select id="proScaleCustomDrawingUnit" aria-label="Drawing unit"><option value="in">in</option><option value="mm">mm</option><option value="cm">cm</option></select>
+<span>=</span>
+<input class="pro-scale-num" id="proScaleCustomActual" type="number" min="0" step="any" placeholder="Actual" aria-label="Actual length"/>
+<select id="proScaleCustomActualUnit" aria-label="Actual unit"><option value="ft">ft</option><option value="in">in</option><option value="m">m</option><option value="mm">mm</option><option value="cm">cm</option></select>
+</div>
+</div>
+</div>
+</div>
+</div>
 <div class="container">
 <div class="header">
   <div class="header-logo" aria-label="Logo">
@@ -1049,7 +1184,23 @@ input:focus, select:focus {
 </div>
 <div class="content">
 <!-- PROJECT INFORMATION -->
-<div class="section-title">Project Information</div>
+<div class="section-title section-title-row"><span>Project Information</span><label class="print-toggle-wrap" id="sprinklerProToggleWrap"><span class="switch">
+<input id="sprinklerProToggle" type="checkbox"/>
+<span class="slider">
+<span class="circle">
+<svg class="cross" height="6" style="enable-background:new 0 0 512 512" version="1.1" viewbox="0 0 365.696 365.696" width="6" x="0" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" y="0">
+<g>
+<path d="M243.188 182.86 356.32 69.726c12.5-12.5 12.5-32.766 0-45.247L341.238 9.398c-12.504-12.503-32.77-12.503-45.25 0L182.86 122.528 69.727 9.374c-12.5-12.5-32.766-12.5-45.247 0L9.375 24.457c-12.5 12.504-12.5 32.77 0 45.25l113.152 113.152L9.398 295.99c-12.503 12.503-12.503 32.769 0 45.25L24.48 356.32c12.5 12.5 32.766 12.5 45.247 0l113.132-113.132L295.99 356.32c12.503 12.5 32.769 12.5 45.25 0l15.081-15.082c12.5-12.504 12.5-32.77 0-45.25zm0 0" data-original="#000000" fill="currentColor"></path>
+</g>
+</svg>
+<svg class="checkmark" height="10" style="enable-background:new 0 0 512 512" version="1.1" viewbox="0 0 24 24" width="10" x="0" xml:space="preserve" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" y="0">
+<g>
+<path d="M9.707 19.121a.997.997 0 0 1-1.414 0l-5.646-5.647a1.5 1.5 0 0 1 0-2.121l.707-.707a1.5 1.5 0 0 1 2.121 0L9 14.171l9.525-9.525a1.5 1.5 0 0 1 2.121 0l.707.707a1.5 1.5 0 0 1 0 2.121z" data-original="#000000" fill="currentColor"></path>
+</g>
+</svg>
+</span>
+</span>
+</span><span class="print-toggle-label">PRO</span></label></div>
 <div class="form-grid project-info-grid">
 <div class="form-row">
 <label class="field-label" for="projectNumber">Project Number</label>
@@ -1092,6 +1243,7 @@ input:focus, select:focus {
 <div class="tabs">
 <button class="tab active" onclick="showTab('sprinkler')">Sprinkler Demand</button>
 <button class="tab" onclick="showTab('standpipe')">Standpipe/Hose</button>
+<button class="tab" onclick="showTab('cleanAgent')">Clean Agent / FK-5-1-12 Sizing</button>
 </div>
 <!-- SPRINKLER DEMAND TAB -->
 <div class="tab-content active" id="sprinkler">
@@ -1187,8 +1339,17 @@ input:focus, select:focus {
 <label class="field-label">Prescribed Hydraulic Area (C)</label>
 <div class="field-control">
 <div class="input-with-unit">
-<input class="readonly" id="prescribedArea" readonly="" type="text"/>
+<input class="readonly" data-manual-override="false" id="prescribedArea" oninput="onPrescribedAreaChanged()" readonly="" type="text"/>
 <span class="unit-label">SF</span>
+<label aria-label="Prescribed Hydraulic Area manual override" class="density-override-toggle">
+<input id="prescribedAreaOverride" onchange="togglePrescribedAreaOverride()" type="checkbox"/>
+<svg aria-hidden="true" class="lock-open" viewbox="0 0 576 512" xmlns="http://www.w3.org/2000/svg">
+<path d="M352 144c0-44.2 35.8-80 80-80s80 35.8 80 80v48c0 17.7 14.3 32 32 32s32-14.3 32-32V144C576 64.5 511.5 0 432 0S288 64.5 288 144v48H64c-35.3 0-64 28.7-64 64V448c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V256c0-35.3-28.7-64-64-64H352V144z"></path>
+</svg>
+<svg aria-hidden="true" class="lock" viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg">
+<path d="M144 144v48H304V144c0-44.2-35.8-80-80-80s-80 35.8-80 80zM80 192V144C80 64.5 144.5 0 224 0s144 64.5 144 144v48h16c35.3 0 64 28.7 64 64V448c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V256c0-35.3 28.7-64 64-64H80z"></path>
+</svg>
+</label>
 </div>
 </div>
 </div>
@@ -1337,7 +1498,18 @@ input:focus, select:focus {
 <div class="form-row">
 <label class="field-label">Number of Active Sprinklers (N)</label>
 <div class="field-control">
-<input class="readonly num-active-sprinklers-input" id="numActiveSprinklers" readonly="" type="text"/>
+<div class="input-with-unit">
+<input class="readonly num-active-sprinklers-input" data-manual-override="false" id="numActiveSprinklers" oninput="onNumActiveSprinklersChanged()" readonly="" type="text"/>
+<label aria-label="Number of Active Sprinklers manual override" class="density-override-toggle">
+<input id="numActiveSprinklersOverride" onchange="toggleNumActiveSprinklersOverride()" type="checkbox"/>
+<svg aria-hidden="true" class="lock-open" viewbox="0 0 576 512" xmlns="http://www.w3.org/2000/svg">
+<path d="M352 144c0-44.2 35.8-80 80-80s80 35.8 80 80v48c0 17.7 14.3 32 32 32s32-14.3 32-32V144C576 64.5 511.5 0 432 0S288 64.5 288 144v48H64c-35.3 0-64 28.7-64 64V448c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V256c0-35.3-28.7-64-64-64H352V144z"></path>
+</svg>
+<svg aria-hidden="true" class="lock" viewbox="0 0 448 512" xmlns="http://www.w3.org/2000/svg">
+<path d="M144 144v48H304V144c0-44.2-35.8-80-80-80s-80 35.8-80 80zM80 192V144C80 64.5 144.5 0 224 0s144 64.5 144 144v48h16c35.3 0 64 28.7 64 64V448c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V256c0-35.3 28.7-64 64-64H80z"></path>
+</svg>
+</label>
+</div>
 </div>
 </div>
 <!-- 20. OVERAGE DUE TO HYDRAULIC BALANCING -->
@@ -3029,6 +3201,12 @@ Excess Pressure Above Demand (P<sub>fp</sub>)
 <!-- Standpipe System Configuration -->
 </div>
 </div>
+<!-- CLEAN AGENT / FK-5-1-12 SIZING TAB (placeholder) -->
+<div class="tab-content" id="cleanAgent">
+<div class="clean-agent-coming-soon" style="text-align:center;padding:80px 20px;">
+<div style="font-size:56px;font-weight:800;letter-spacing:2px;color:#e74c3c;">COMING SOON</div>
+</div>
+</div>
 <!-- FIRE PUMP SIZING CRITERIA (Conditional) -->
 <div id="firePumpSizingCriteria_standpipe" style="display: none;">
 <div class="fire-pump-section-layout">
@@ -3341,7 +3519,7 @@ function withCtx(ctx, fn){
 const SCENARIO_GLOBAL_IDS = [
   // Hazard correlations (your 4 requested fields)
   "hazardClass","maxCoverage","density","prescribedArea","hoseStream",
-  "densityOverride",
+  "densityOverride","prescribedAreaOverride","numActiveSprinklersOverride",
 
   // A few connected controls that are frequently referenced directly
   "systemType","systemResponse","areaCeilingHeight","qrReduction",
@@ -4159,6 +4337,19 @@ function swapSprinklerScenarioValues(){
         _swapValue(aEl, bEl);
     }
 
+    // Keep the Prescribed Area lock/unlock checkbox in sync with the swapped field state
+    {
+        const aLock = document.getElementById("prescribedAreaOverride");
+        const bLock = document.getElementById("prescribedAreaOverride" + CLONE_SUFFIX);
+        if (aLock && bLock) { const t = aLock.checked; aLock.checked = bLock.checked; bLock.checked = t; }
+    }
+    // Keep the Number of Active Sprinklers lock/unlock checkbox in sync with the swapped field state
+    {
+        const aLock = document.getElementById("numActiveSprinklersOverride");
+        const bLock = document.getElementById("numActiveSprinklersOverride" + CLONE_SUFFIX);
+        if (aLock && bLock) { const t = aLock.checked; aLock.checked = bLock.checked; bLock.checked = t; }
+    }
+
     // Keep purely-UI constraints in sync (no recalculation, no Fire Pump flag clearing)
     try { runWithScenarioGlobals("A", () => { if (typeof updateSystemResponseLogic === "function") updateSystemResponseLogic(); if (typeof updateSystemTypeLogic === "function") updateSystemTypeLogic(); }); } catch(e){}
     try { runWithScenarioGlobals("B", () => { if (typeof updateSystemResponseLogic === "function") updateSystemResponseLogic(); if (typeof updateSystemTypeLogic === "function") updateSystemTypeLogic(); }); } catch(e){}
@@ -4357,6 +4548,14 @@ function bindScenarioBEvents(){
   bindScenarioBEvent("densityOverride","change", () => { toggleDensityOverride(); });
   bindScenarioBEvent("density","input", () => { onDensityChanged(); });
 
+  // Prescribed Hydraulic Area (C) override logic (must remain scenario-local)
+  bindScenarioBEvent("prescribedAreaOverride","change", () => { togglePrescribedAreaOverride(); });
+  bindScenarioBEvent("prescribedArea","input", () => { onPrescribedAreaChanged(); });
+
+  // Number of Active Sprinklers (N) override logic (must remain scenario-local)
+  bindScenarioBEvent("numActiveSprinklersOverride","change", () => { toggleNumActiveSprinklersOverride(); });
+  bindScenarioBEvent("numActiveSprinklers","input", () => { onNumActiveSprinklersChanged(); });
+
   // Elevation
   bindScenarioBEvent("elevationResidualHydrantEh","input","updateElevationPressureLossPe");
   bindScenarioBEvent("elevationHighestSprinklerEs","input","updateElevationPressureLossPe");
@@ -4483,6 +4682,11 @@ function showTab(tabName) {
     const tabEl = gid(tabName);
     if (tabEl) tabEl.classList.add("active");
 
+    if (typeof updateSprinklerProMode === "function") updateSprinklerProMode(tabName);
+    // PRO toggle is shown only in the Sprinkler Demand calculator
+    const proWrap = document.getElementById("sprinklerProToggleWrap");
+    if (proWrap) proWrap.style.display = (tabName === "sprinkler") ? "" : "none";
+
     // When switching tabs, keep computed fields in sync.
     if (tabName === "standpipe" && typeof scheduleStandpipeRecalc === "function") {
         scheduleStandpipeRecalc();
@@ -4569,6 +4773,36 @@ function onDensityChanged() {
     // User has changed density (only possible in override mode)
     updateMinRequiredFlow();
     updateTheoreticalSprinklerFlowQf();
+}
+/* -------------------- PRESCRIBED HYDRAULIC AREA (C) OVERRIDE TOGGLE -------------------- */
+function togglePrescribedAreaOverride() {
+    const checkbox = gid("prescribedAreaOverride");
+    const areaInput = gid("prescribedArea");
+    if (!checkbox || !areaInput) return;
+    if (checkbox.checked) {
+        // Unlocked: allow manual edit
+        areaInput.removeAttribute("readonly");
+        areaInput.classList.remove("readonly");
+        areaInput.classList.add("editable-cell");
+        areaInput.dataset.manualOverride = "true";
+    } else {
+        // Locked: back to auto-filled, read-only value from hazard class
+        areaInput.setAttribute("readonly", "readonly");
+        areaInput.classList.remove("editable-cell");
+        areaInput.classList.add("readonly");
+        areaInput.dataset.manualOverride = "false";
+        const hz = gid("hazardClass");
+        if (hz) {
+            const p = getHazardProperties(hz.value);
+            areaInput.value = p.prescribedArea;
+        }
+    }
+    // Re-run the existing dependent calcs whenever the mode changes
+    updateAdjustedHydraulicArea();
+}
+function onPrescribedAreaChanged() {
+    // Value changed by user (only possible while unlocked)
+    updateAdjustedHydraulicArea();
 }
 /* -------------------- UNDERGROUND PIPE ID LOOKUP TABLES -------------------- */
 const DUCTILE_IRON_ID = {
@@ -4703,7 +4937,10 @@ function updateHazardAutoFields() {
     const h = hazardClass.value;
     const p = getHazardProperties(h);
     maxCoverage.value = p.maxCoverage;
-    prescribedArea.value = p.prescribedArea;
+    // Prescribed area: only auto-fill when NOT manually overridden
+    if (prescribedArea.dataset.manualOverride !== "true") {
+        prescribedArea.value = p.prescribedArea;
+    }
     hoseStream.value = p.recHose;
     // Density handled separately, honoring manual override flag
     updateDensityBasedOnOccupancy();
@@ -4799,6 +5036,11 @@ function updateMinRemotePressure() {
 function updateNumberOfActiveSprinklers() {
     const numField = gid("numActiveSprinklers");
     if (!numField) return 0;
+    // Manual override (unlocked): keep user's value, only refresh downstream flow
+    if (numField.dataset.manualOverride === "true") {
+        updateEstimatedSprinklerFlow();
+        return parseFloat(numField.value) || 0;
+    }
     const area = parseFloat(gid("adjustedArea").value);
     const cov = parseFloat(gid("maxCoverage").value);
     if (isNaN(area) || isNaN(cov) || cov <= 0 || area <= 0) {
@@ -4810,6 +5052,31 @@ function updateNumberOfActiveSprinklers() {
     numField.value = n;
     updateEstimatedSprinklerFlow();
     return n;
+}
+/* -------------------- NUMBER OF ACTIVE SPRINKLERS (N) OVERRIDE TOGGLE -------------------- */
+function toggleNumActiveSprinklersOverride() {
+    const checkbox = gid("numActiveSprinklersOverride");
+    const numField = gid("numActiveSprinklers");
+    if (!checkbox || !numField) return;
+    if (checkbox.checked) {
+        // Unlocked: allow manual edit
+        numField.removeAttribute("readonly");
+        numField.classList.remove("readonly");
+        numField.classList.add("editable-cell");
+        numField.dataset.manualOverride = "true";
+        updateEstimatedSprinklerFlow();
+    } else {
+        // Locked: back to auto-calculated, read-only
+        numField.setAttribute("readonly", "readonly");
+        numField.classList.remove("editable-cell");
+        numField.classList.add("readonly");
+        numField.dataset.manualOverride = "false";
+        updateNumberOfActiveSprinklers();
+    }
+}
+function onNumActiveSprinklersChanged() {
+    // User edited N (only possible while unlocked): refresh existing downstream calc
+    updateEstimatedSprinklerFlow();
 }
 /* -------------------- ESTIMATED SPRINKLER FLOW (GPM) -------------------- */
 function updateEstimatedSprinklerFlow() {
@@ -9054,6 +9321,72 @@ function _wire(){
     document.addEventListener("DOMContentLoaded", _wire);
 })();
 
+</script>
+<script>
+/* ===== PRO MODE: layout switch + file upload (UI only; no calculation logic) ===== */
+(function(){
+    function sprinklerTabActive(){
+        const t = document.getElementById("sprinkler");
+        return !!(t && t.classList.contains("active"));
+    }
+    window.updateSprinklerProMode = function(tabName){
+        const cb = document.getElementById("sprinklerProToggle");
+        const onSprinkler = (typeof tabName === "string") ? (tabName === "sprinkler") : sprinklerTabActive();
+        document.body.classList.toggle("sprinkler-pro-on", !!(cb && cb.checked && onSprinkler));
+    };
+    const files = [];
+    function fmt(n){ return n < 1024 ? n + " B" : n < 1048576 ? (n/1024).toFixed(1) + " KB" : (n/1048576).toFixed(1) + " MB"; }
+    function render(){
+        const ul = document.getElementById("proFileList");
+        ul.innerHTML = "";
+        files.forEach((f, i) => {
+            const li = document.createElement("li");
+            const nm = document.createElement("span"); nm.className = "pro-file-name"; nm.textContent = f.name; nm.title = f.name;
+            const sz = document.createElement("span"); sz.className = "pro-file-size"; sz.textContent = fmt(f.size);
+            const rm = document.createElement("button"); rm.type = "button"; rm.title = "Remove"; rm.textContent = "\u00D7";
+            rm.addEventListener("click", () => { files.splice(i, 1); render(); });
+            li.append(nm, sz, rm); ul.appendChild(li);
+        });
+    }
+    function addFiles(list){ Array.from(list || []).forEach(f => files.push(f)); render(); }
+    window.getSprinklerProFiles = function(){ return files.slice(); };
+    window.getSprinklerProScale = function(){
+        const mode = document.getElementById("proScaleModeCustom").checked ? "custom" : "preset";
+        if (mode === "preset") return { mode, preset: document.getElementById("proScalePreset").value };
+        return {
+            mode,
+            drawing: document.getElementById("proScaleCustomDrawing").value,
+            drawingUnit: document.getElementById("proScaleCustomDrawingUnit").value,
+            actual: document.getElementById("proScaleCustomActual").value,
+            actualUnit: document.getElementById("proScaleCustomActualUnit").value
+        };
+    };
+    function syncScaleMode(){
+        const custom = document.getElementById("proScaleModeCustom").checked;
+        document.getElementById("proScalePresetControls").hidden = custom;
+        document.getElementById("proScaleCustomControls").hidden = !custom;
+    }
+    function wire(){
+        const cb = document.getElementById("sprinklerProToggle");
+        const dz = document.getElementById("proDropzone");
+        const btn = document.getElementById("proUploadBtn");
+        const inp = document.getElementById("proFileInput");
+        const panel = document.getElementById("sprinklerProPanel");
+        if (!cb || !dz || !btn || !inp || !panel) return;
+        cb.addEventListener("change", () => window.updateSprinklerProMode());
+        ["proScaleModePreset","proScaleModeCustom"].forEach(id => document.getElementById(id).addEventListener("change", syncScaleMode));
+        syncScaleMode();
+        btn.addEventListener("click", () => inp.click());
+        inp.addEventListener("change", () => { addFiles(inp.files); inp.value = ""; });
+        // Keep the browser from opening a file dropped anywhere inside the panel
+        ["dragover","drop"].forEach(ev => panel.addEventListener(ev, e => e.preventDefault()));
+        ["dragenter","dragover"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add("drag-over"); }));
+        ["dragleave","drop"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove("drag-over"); }));
+        dz.addEventListener("drop", e => addFiles(e.dataTransfer && e.dataTransfer.files));
+        window.updateSprinklerProMode();
+    }
+    document.addEventListener("DOMContentLoaded", wire);
+})();
 </script>
 </body>
 </html>
